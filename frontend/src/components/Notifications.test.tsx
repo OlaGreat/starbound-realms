@@ -77,6 +77,22 @@ describe('Notifications', () => {
     expect(alerts[0].parentElement).toBe(alerts[1].parentElement);
   });
 
+  it('keeps only the three newest toasts during a burst', () => {
+    renderWithProvider(
+      <>
+        {['first', 'second', 'third', 'fourth', 'fifth'].map((message) => (
+          <Emitter key={message} initial={message} />
+        ))}
+      </>
+    );
+
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(3);
+    expect(alerts[0]).toHaveTextContent('third');
+    expect(alerts[1]).toHaveTextContent('fourth');
+    expect(alerts[2]).toHaveTextContent('fifth');
+  });
+
   it('removes a toast when its source unmounts', () => {
     const { rerender } = renderWithProvider(<Emitter initial="something broke" />);
 

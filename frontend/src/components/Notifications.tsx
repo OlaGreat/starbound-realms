@@ -60,6 +60,7 @@ interface NotificationContextValue {
   dismiss: (id: number) => void;
 }
 
+const MAX_VISIBLE_TOASTS = 3;
 const NotificationContext = createContext<NotificationContextValue | null>(null);
 
 /**
@@ -72,7 +73,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   const notify = useCallback((message: string) => {
     const id = nextId.current++;
-    setNotifications((current) => [...current, { id, message }]);
+    setNotifications((current) => [...current, { id, message }].slice(-MAX_VISIBLE_TOASTS));
     return id;
   }, []);
 
