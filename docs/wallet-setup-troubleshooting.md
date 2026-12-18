@@ -47,6 +47,15 @@ Connecting your Freighter wallet to Starbound Realms is required to claim system
 4. Reload the Starbound Realms page
 5. Your account should now appear
 
+### Where does the game store my resource balances?
+
+IRON, NRGY, and PLSM are Stellar assets. Your account holds each balance on a trustline.
+When the game calls `resources.balance`, the contract asks the corresponding
+[Stellar Asset Contract](glossary.md#sac-stellar-asset-contract) for that balance.
+This keeps the game and your wallet in sync even when you transfer resources outside
+the game. See [the resource economy](economy-explainer.md) for how mining and spending
+change your balances.
+
 ### "Your wallet can't hold IRON/NRGY/PLSM yet" (yellow banner)
 
 **Cause:** Your Freighter wallet hasn't established a trustline to these in-game resources. This is a Stellar requirement for receiving custom assets.

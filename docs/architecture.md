@@ -113,6 +113,19 @@ Resources are issued as real Stellar classic assets — balances live in the Ste
 | Energy | `NRGY` | Fleet movement & upkeep |
 | Plasma | `PLSM` | Advanced units & upgrades |
 
+#### Who authorizes a mining payout?
+
+The `resources` contract must be the [asset admin](glossary.md#admin-asset-admin) of **each**
+Stellar Asset Contract (SAC) for IRON, NRGY, and PLSM. Hand off that role with the SAC's
+`set_admin`. The admin address passed to `resources.initialize` controls privileged game
+operations. Setting it does not change any SAC's admin.
+
+In [`mine`](../contracts/resources/src/lib.rs), the player authorizes the mine, then
+`resources` checks ownership and elapsed time before calling the selected SAC's `mint`.
+If the issuer still holds the SAC admin role, the player's signature alone cannot authorize
+that mint. The payout fails even when the player owns the system and has a trustline.
+If only one resource fails, check that asset's admin and the player's trustline separately.
+
 **Events emitted:** `resources_mined`, `resources_spent`
 
 ---
