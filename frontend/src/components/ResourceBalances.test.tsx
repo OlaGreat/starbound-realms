@@ -72,4 +72,17 @@ describe('ResourceBalances', () => {
     render(<ResourceBalances />);
     expect(screen.getByText(/error/i)).toBeInTheDocument();
   });
+
+  it('announces balance changes via an aria-live polite region', () => {
+    const { rerender } = render(
+      <ResourceBalances balances={{ Iron: 100n, Energy: 50n, Plasma: 10n }} />
+    );
+
+    const liveRegion = screen.getByRole('status');
+    expect(liveRegion).toHaveAttribute('aria-live', 'polite');
+    expect(liveRegion).toHaveTextContent('');
+
+    rerender(<ResourceBalances balances={{ Iron: 150n, Energy: 40n, Plasma: 10n }} />);
+    expect(liveRegion).toHaveTextContent('+50 Iron, -10 Energy');
+  });
 });

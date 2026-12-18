@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { ResourceType } from '@starbound-realms/sdk';
 import { ResourceBalances as Balances } from '../hooks/useResourceBalances';
 
@@ -37,6 +38,17 @@ const styles: Record<string, React.CSSProperties> = {
     color: 'var(--text)',
     display: 'block',
   },
+  srOnly: {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    padding: 0,
+    margin: '-1px',
+    overflow: 'hidden',
+    clip: 'rect(0, 0, 0, 0)',
+    whiteSpace: 'nowrap',
+    border: 0,
+  },
 };
 
 export interface ResourceBalancesProps {
@@ -45,6 +57,29 @@ export interface ResourceBalancesProps {
 
 /** Shows the connected player's resource balances, next to where resources get spent. */
 export function ResourceBalances({ balances }: ResourceBalancesProps) {
+  const prevBalancesRef = useRef<Balances | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+
+  useEffect(() => {
+    if (!balances) {
+      prevBalancesRef.current = null;
+      return;
+    }
+    const prev = prevBalancesRef.current;
+    prevBalancesRef.current = balances;
+    if (!prev) return;
+
+    const deltas = RESOURCES.map(({ type }) => {
+      const diff = balances[type] - prev[type];
+      if (diff === 0n) return null;
+      return `${diff > 0n ? '+' : ''}${diff.toString()} ${type}`;
+    }).filter((part): part is string => part !== null);
+
+    if (deltas.length > 0) {
+      setAnnouncement(deltas.join(', '));
+    }
+  }, [balances]);
+
   if (!balances) {
     return null;
   }
@@ -59,6 +94,9 @@ export function ResourceBalances({ balances }: ResourceBalancesProps) {
             {code}
           </div>
         ))}
+      </div>
+      <div role="status" aria-live="polite" style={styles.srOnly}>
+        {announcement}
       </div>
     </div>
   );
