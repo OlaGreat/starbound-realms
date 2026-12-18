@@ -4,6 +4,7 @@ import { runIndexerPollCycle, startEventListener, EventListenerHandle } from './
 import { fetchIndexerCursor, saveIndexerCursor } from '../db/queries';
 import { EventBroadcaster } from './processor';
 import { CircuitBreaker, CircuitState } from './circuitBreaker';
+import { recordCircuitBreakerTrip } from '../api/routes/metrics';
 import { log } from '../logger';
 
 /** A poll cycle that returns the ledger the next cycle should resume from. */
@@ -58,6 +59,9 @@ export async function startIndexer(options: StartIndexerOptions): Promise<EventL
     cooldownMs: 30_000,
     onStateChange: (state: CircuitState) => {
       log('warn', `RPC circuit breaker state changed`, { state });
+      if (state === CircuitState.Open) {
+        recordCircuitBreakerTrip();
+      }
     },
   });
 

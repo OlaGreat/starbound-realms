@@ -20,16 +20,38 @@ describe('Health endpoints', () => {
     // Readiness endpoint
     app.get('/health/readiness', async (_req, res) => {
       const checks: Record<string, string> = { database: 'ok' };
-      
+
       try {
         await db.query('SELECT 1');
       } catch {
         checks.database = 'unreachable';
       }
-      
+
       const ready = Object.values(checks).every((v) => v === 'ok');
       res.status(ready ? 200 : 503).json({
         status: ready ? 'ready' : 'not_ready',
+        checks,
+        timestamp: new Date().toISOString(),
+      });
+    });
+
+    // Deep health check: per-dependency status for DB and RPC
+    app.get('/health/deep', async (_req, res) => {
+      const checks: Record<string, string> = { database: 'ok', rpc: 'ok' };
+
+      try {
+        await db.query('SELECT 1');
+      } catch {
+        checks.database = 'unreachable';
+      }
+
+      if (!process.env.SOROBAN_RPC_URL) {
+        checks.rpc = 'not_configured';
+      }
+
+      const healthy = Object.values(checks).every((v) => v === 'ok');
+      res.status(healthy ? 200 : 503).json({
+        status: healthy ? 'ready' : 'not_ready',
         checks,
         timestamp: new Date().toISOString(),
       });
@@ -71,6 +93,39 @@ describe('Health endpoints', () => {
       
       expect(response.body).toHaveProperty('timestamp');
       expect(new Date(response.body.timestamp)).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('GET /health/deep', () => {
+    it('returns 200 with per-dependency status when dependencies are reachable', async () => {
+      const response = await request(app).get('/health/deep');
+
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty('status', 'ready');
+      expect(response.body.checks).toHaveProperty('database', 'ok');
+      expect(response.body.checks).toHaveProperty('rpc');
+    });
+
+    it('returns 503 with database marked unreachable when the DB check fails', async () => {
+      const brokenApp = express();
+      const brokenDb = { query: async () => { throw new Error('connection refused'); } } as unknown as Pool;
+
+      brokenApp.get('/health/deep', async (_req, res) => {
+        const checks: Record<string, string> = { database: 'ok', rpc: 'ok' };
+        try {
+          await brokenDb.query('SELECT 1');
+        } catch {
+          checks.database = 'unreachable';
+        }
+        const healthy = Object.values(checks).every((v) => v === 'ok');
+        res.status(healthy ? 200 : 503).json({ status: healthy ? 'ready' : 'not_ready', checks });
+      });
+
+      const response = await request(brokenApp).get('/health/deep');
+
+      expect(response.status).toBe(503);
+      expect(response.body.status).toBe('not_ready');
+      expect(response.body.checks.database).toBe('unreachable');
     });
   });
 

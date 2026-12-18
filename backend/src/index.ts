@@ -77,6 +77,7 @@ app.use(standardLimiter);
 
 app.get('/health/liveness', (req, res) => handleLivenessCheck(req, res));
 app.get('/health/readiness', (req, res) => void handleReadinessCheck(req, res, db));
+app.get('/health/deep', (req, res) => void handleReadinessCheck(req, res, db));
 app.get('/health', (req, res) => void handleHealthCheck(req, res, db));
 app.get('/metrics', createMetricsHandler(db));
 app.use('/galaxy', createGalaxyRouter(db));

@@ -7,6 +7,7 @@ import {
   recordHttpRequest,
   recordHttpDuration,
   updateIndexerLag,
+  recordCircuitBreakerTrip,
   resetMetrics,
 } from './metrics';
 
@@ -94,6 +95,23 @@ describe('/metrics', () => {
 
     expect(res.text).toContain('# indexer_ledger_lag not available');
     expect(res.text).not.toContain('indexer_ledger_lag -');
+  });
+
+  it('exposes indexer_circuit_breaker_trips_total starting at 0', async () => {
+    const res = await request(app).get('/metrics');
+
+    expect(res.text).toContain('# HELP indexer_circuit_breaker_trips_total');
+    expect(res.text).toContain('# TYPE indexer_circuit_breaker_trips_total counter');
+    expect(res.text).toContain('indexer_circuit_breaker_trips_total 0');
+  });
+
+  it('increments indexer_circuit_breaker_trips_total on a simulated trip', async () => {
+    recordCircuitBreakerTrip();
+    recordCircuitBreakerTrip();
+
+    const res = await request(app).get('/metrics');
+
+    expect(res.text).toContain('indexer_circuit_breaker_trips_total 2');
   });
 
   it('calculates percentiles correctly', async () => {
