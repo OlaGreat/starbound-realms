@@ -539,3 +539,50 @@ export async function fetchAllianceLeaderboard(db: Pool, limit = 20) {
   );
   return result.rows;
 }
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+
+export async function fetchGalaxyStats(db: Pool) {
+  const result = await db.query(
+    `SELECT
+       (SELECT COUNT(*)::int FROM star_systems WHERE owner IS NOT NULL) AS "systemsClaimed",
+       (SELECT COUNT(*)::int FROM battle_history) AS "battlesFought",
+       (SELECT COUNT(*)::int FROM players) AS "players"`
+  );
+  return result.rows[0] ?? { systemsClaimed: 0, battlesFought: 0, players: 0 };
+}
+
+export async function fetchTradeStats(db: Pool) {
+  const [totalsResult, byResourceResult] = await Promise.all([
+    db.query(
+      `SELECT
+         COUNT(*)::int AS "offersCreated",
+         COUNT(*) FILTER (WHERE status = 'accepted')::int AS "offersAccepted",
+         COUNT(*) FILTER (WHERE status = 'open')::int AS "offersOpen"
+       FROM trade_offers`
+    ),
+    db.query(
+      `SELECT
+         offer_resource AS resource,
+         COUNT(*)::int AS "offersCreated",
+         COUNT(*) FILTER (WHERE status = 'accepted')::int AS "offersAccepted",
+         COALESCE(SUM(offer_amount), 0)::text AS "totalVolume",
+         COALESCE(SUM(offer_amount) FILTER (WHERE status = 'accepted'), 0)::text AS "acceptedVolume"
+       FROM trade_offers
+       WHERE offer_resource IS NOT NULL
+       GROUP BY offer_resource
+       ORDER BY offer_resource`
+    ),
+  ]);
+
+  const totals = totalsResult.rows[0] ?? {
+    offersCreated: 0,
+    offersAccepted: 0,
+    offersOpen: 0,
+  };
+
+  return {
+    ...totals,
+    byResource: byResourceResult.rows,
+  };
+}
