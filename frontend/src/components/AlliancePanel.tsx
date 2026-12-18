@@ -80,6 +80,63 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '0.85rem',
     color: 'var(--text-muted)',
   },
+  overlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
+  },
+  dialog: {
+    background: 'var(--bg-card)',
+    border: '2px solid #ef4444',
+    borderRadius: '8px',
+    padding: '1.5rem',
+    maxWidth: '420px',
+    width: '90%',
+  },
+  dialogTitle: {
+    color: '#ef4444',
+    fontSize: '1.2rem',
+    fontWeight: 700,
+    margin: '0 0 0.75rem',
+  },
+  dialogMessage: {
+    color: 'var(--text)',
+    fontSize: '0.9rem',
+    lineHeight: 1.5,
+    marginBottom: '1.25rem',
+  },
+  dialogActions: {
+    display: 'flex',
+    gap: '0.75rem',
+    justifyContent: 'flex-end',
+  },
+  cancelButton: {
+    padding: '0.5rem 1rem',
+    borderRadius: '6px',
+    border: '1px solid var(--border)',
+    background: 'transparent',
+    color: 'var(--text)',
+    fontWeight: 600,
+    fontSize: '0.85rem',
+    cursor: 'pointer',
+  },
+  confirmLeaveButton: {
+    padding: '0.5rem 1rem',
+    borderRadius: '6px',
+    border: 'none',
+    background: '#ef4444',
+    color: '#fff',
+    fontWeight: 600,
+    fontSize: '0.85rem',
+    cursor: 'pointer',
+  },
 };
 
 export interface AllianceMembership {
@@ -109,6 +166,7 @@ export function AlliancePanel({
   const [createName, setCreateName] = useState('');
   const [joinId, setJoinId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (isLoading) {
@@ -147,6 +205,7 @@ export function AlliancePanel({
 
   const handleLeave = async () => {
     if (!onLeaveAlliance) return;
+    setConfirmingLeave(false);
     try {
       setIsSubmitting(true);
       setError(null);
@@ -196,7 +255,7 @@ export function AlliancePanel({
 
           {onLeaveAlliance && (
             <button
-              onClick={handleLeave}
+              onClick={() => setConfirmingLeave(true)}
               disabled={isSubmitting}
               style={styles.dangerButton}
             >
@@ -255,6 +314,42 @@ export function AlliancePanel({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {confirmingLeave && currentAlliance && (
+        <div style={styles.overlay} onClick={() => setConfirmingLeave(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leave-alliance-dialog-title"
+            style={styles.dialog}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 id="leave-alliance-dialog-title" style={styles.dialogTitle}>
+              Leave Alliance?
+            </h4>
+            <p style={styles.dialogMessage}>
+              Are you sure you want to leave <strong>{currentAlliance.name}</strong>? You will need
+              to be invited or rejoin by ID if you change your mind.
+            </p>
+            <div style={styles.dialogActions}>
+              <button
+                type="button"
+                style={styles.cancelButton}
+                onClick={() => setConfirmingLeave(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                style={styles.confirmLeaveButton}
+                onClick={handleLeave}
+              >
+                Confirm Leave
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
