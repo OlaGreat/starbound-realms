@@ -102,4 +102,38 @@ describe('AlliancePanel component', () => {
     expect(screen.getByText(/members \(2\)/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /leave alliance/i })).toBeInTheDocument();
   });
+
+  it('requires confirmation before calling onLeaveAlliance', async () => {
+    const onLeave = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    const alliance = {
+      id: 'alliance-1',
+      name: 'Galactic Empire',
+      leader: player,
+      members: [player],
+    };
+
+    render(
+      <AlliancePanel
+        playerAddress={player}
+        currentAlliance={alliance}
+        onCreateAlliance={vi.fn()}
+        onJoinAlliance={vi.fn()}
+        onLeaveAlliance={onLeave}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /leave alliance/i }));
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /cancel/i }));
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /leave alliance/i }));
+    await user.click(screen.getByRole('button', { name: /confirm leave/i }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });
