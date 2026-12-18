@@ -14,6 +14,20 @@ Please note that this project is released with a [Code of Conduct](CODE_OF_CONDU
 - [`frontend`](https://github.com/OlaGreat/starbound-realms/issues?q=is%3Aissue+is%3Aopen+label%3Afrontend) — React / TypeScript
 - [`backend`](https://github.com/OlaGreat/starbound-realms/issues?q=is%3Aissue+is%3Aopen+label%3Abackend) — Node.js / indexer
 
+New to the project? The [first PR walkthrough](docs/first-pr-walkthrough.md) follows an SDK test from the issue list to a pull request.
+
+### Estimating effort
+
+Use the **Estimated effort** field to plan hands-on work after setup. These are rough starting points. Review and CI can take longer.
+
+| Size | Time to set aside | Typical scope |
+|---|---|---|
+| Small | 1–2 hours | A focused test or a short guide, like [#290](https://github.com/OlaGreat/starbound-realms/issues/290) or [#250](https://github.com/OlaGreat/starbound-realms/issues/250) |
+| Medium | 2–4 hours | A change spanning a few files, like the [SDK CLI in #270](https://github.com/OlaGreat/starbound-realms/issues/270) |
+| Large | Half a day or more | Work across components or contracts, such as a [four-contract threat model](https://github.com/OlaGreat/starbound-realms/issues/240) |
+
+If a task crosses more layers than expected, describe what you found on the issue and ask whether to split it.
+
 ---
 
 ## Areas to Contribute
