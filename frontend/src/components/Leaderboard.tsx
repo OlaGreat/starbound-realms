@@ -130,8 +130,8 @@ export function Leaderboard({ players, alliancePlayers, isLoading, error }: Lead
           {alliancePlayers.map((alliance, index) => (
             <li key={alliance.allianceId} style={styles.item}>
               <span style={styles.rank}>#{index + 1}</span>
-              <span>{truncateAddress(alliance.leader)}</span>
               <span>{alliance.name}</span>
+              <span>{truncateAddress(alliance.leader)}</span>
               <span>{alliance.totalSystemsOwned} systems</span>
               <span>{alliance.memberCount} members</span>
             </li>

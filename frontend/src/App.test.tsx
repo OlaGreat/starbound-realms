@@ -39,6 +39,7 @@ vi.mock('./hooks/useLeaderboard', () => ({
     players: [
       { address: 'GTOPPLAYER', systemsOwned: 9, battlesWon: 4, battlesLost: 0 },
     ],
+    alliancePlayers: [],
     isLoading: false,
     error: null,
   })),
