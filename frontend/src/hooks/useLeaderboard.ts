@@ -56,19 +56,22 @@ function toAllianceLeaderboardEntry(raw: RawAllianceLeaderboard): AllianceLeader
 /** The shape returned by the hook. */
 export interface UseLeaderboardResult {
   players: LeaderboardEntry[];
+  alliancePlayers: AllianceLeaderboardEntry[];
   isLoading: boolean;
   error: string | null;
 }
 
 /**
- * Fetches the top-players leaderboard from the backend's `GET /leaderboard`.
+ * Fetches the player and alliance leaderboards from the backend's
+ * `GET /leaderboard` and `GET /leaderboard/alliances`.
  *
- * That route sits behind a strict rate limiter (10 req/min), so this hook
+ * Those routes sit behind a strict rate limiter (10 req/min), so this hook
  * fetches exactly once per mount — no polling, no auto-retry. A refetch only
  * happens if the component remounts.
  */
 export function useLeaderboard(backendUrl: string): UseLeaderboardResult {
   const [players, setPlayers] = useState<LeaderboardEntry[]>([]);
+  const [alliancePlayers, setAlliancePlayers] = useState<AllianceLeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const isMounted = useRef(true);
@@ -77,13 +80,23 @@ export function useLeaderboard(backendUrl: string): UseLeaderboardResult {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${backendUrl}/leaderboard`);
-      if (!response.ok) {
-        throw new Error(`failed to fetch leaderboard: ${response.status}`);
+      const [playersResponse, alliancesResponse] = await Promise.all([
+        fetch(`${backendUrl}/leaderboard`),
+        fetch(`${backendUrl}/leaderboard/alliances`),
+      ]);
+      if (!playersResponse.ok) {
+        throw new Error(`failed to fetch leaderboard: ${playersResponse.status}`);
       }
-      const { players: raw } = (await response.json()) as { players: RawPlayer[] };
+      if (!alliancesResponse.ok) {
+        throw new Error(`failed to fetch alliance leaderboard: ${alliancesResponse.status}`);
+      }
+      const { players: rawPlayers } = (await playersResponse.json()) as { players: RawPlayer[] };
+      const { alliances: rawAlliances } = (await alliancesResponse.json()) as {
+        alliances: RawAllianceLeaderboard[];
+      };
       if (isMounted.current) {
-        setPlayers(raw.map(toLeaderboardEntry));
+        setPlayers(rawPlayers.map(toLeaderboardEntry));
+        setAlliancePlayers(rawAlliances.map(toAllianceLeaderboardEntry));
       }
     } catch (err) {
       if (isMounted.current) {
@@ -104,5 +117,5 @@ export function useLeaderboard(backendUrl: string): UseLeaderboardResult {
     };
   }, [load]);
 
-  return { players, isLoading, error };
+  return { players, alliancePlayers, isLoading, error };
 }

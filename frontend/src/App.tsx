@@ -480,7 +480,7 @@ function LeaderboardSection() {
 
 function LeaderboardSectionContent({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
-  const { players, isLoading, error } = useLeaderboard(BACKEND_URL);
+  const { players, alliancePlayers, isLoading, error } = useLeaderboard(BACKEND_URL);
 
   return (
     <section style={styles.leaderboardSection}>
@@ -493,7 +493,12 @@ function LeaderboardSectionContent({ onRetry }: { onRetry: () => void }) {
           </button>
         </div>
       ) : (
-        <Leaderboard players={players} isLoading={isLoading} error={error} />
+        <Leaderboard
+          players={players}
+          alliancePlayers={alliancePlayers}
+          isLoading={isLoading}
+          error={error}
+        />
       )}
     </section>
   );
