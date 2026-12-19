@@ -576,11 +576,13 @@ impl GalaxyMapContract {
             .get(&DataKey::Alliance(alliance_id))
             .expect("alliance not found");
 
-        require!(alliance.members.len() < MAX_ALLIANCE_MEMBERS as usize, "alliance is full");
-
+        // Idempotency first: an existing member re-joining a full alliance is a
+        // no-op, not a capacity violation.
         if alliance.members.iter().any(|member| member == player) {
             return;
         }
+
+        require!(alliance.members.len() < MAX_ALLIANCE_MEMBERS as usize, "alliance is full");
 
         alliance.members.push_back(player.clone());
         env.storage()
