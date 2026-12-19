@@ -81,19 +81,17 @@ export async function processEvent(
       await processTradeOffered(db, event);
       break;
     case 'trade_accepted':
-      await processTradeOfferClosed(db, event, 'accepted');
+      await processTradeAccepted(db, event);
       break;
     case 'trade_cancelled':
       await processTradeOfferClosed(db, event, 'cancelled');
+      break;
     case 'pirate_raid':
     case 'resource_surge':
       await processGalaxyEvent(db, event);
       break;
     case 'trade_created':
       await processTradeCreated(db, event);
-      break;
-    case 'trade_accepted':
-      await processTradeAccepted(db, event);
       break;
     case 'upgraded':
       await processSystemUpgraded(db, event);
