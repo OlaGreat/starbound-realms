@@ -135,13 +135,17 @@ export interface EventListenerOptions {
 export function startEventListener(options: EventListenerOptions): EventListenerHandle {
   let cursor = options.startLedger;
   let stopped = false;
+  let running = false;
 
   const tick = async () => {
-    if (stopped) return;
+    if (stopped || running) return;
+    running = true;
     try {
       cursor = await options.runPollCycle(cursor);
     } catch (err) {
       options.onError?.(err);
+    } finally {
+      running = false;
     }
   };
 

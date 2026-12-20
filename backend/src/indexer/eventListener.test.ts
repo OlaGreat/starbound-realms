@@ -231,6 +231,32 @@ describe('startEventListener', () => {
     vi.useRealTimers();
   });
 
+  it('skips a tick while the previous poll cycle is still running', async () => {
+    let finishFirstCycle: ((ledger: number) => void) | undefined;
+    const runPollCycle = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<number>((resolve) => {
+            finishFirstCycle = resolve;
+          })
+      )
+      .mockResolvedValueOnce(11);
+
+    startEventListener({ runPollCycle, startLedger: 1, pollIntervalMs: 1000 });
+
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(runPollCycle).toHaveBeenCalledTimes(1);
+
+    finishFirstCycle?.(5);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(runPollCycle).toHaveBeenCalledTimes(2);
+    expect(runPollCycle).toHaveBeenNthCalledWith(2, 5);
+
+    vi.useRealTimers();
+  });
+
   it('stops polling once stop() is called', async () => {
     const runPollCycle = vi.fn().mockResolvedValue(1);
     const { stop } = startEventListener({ runPollCycle, startLedger: 1, pollIntervalMs: 1000 });
