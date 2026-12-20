@@ -320,7 +320,7 @@ export async function insertTradeOffer(
   return result.rows[0];
 }
 
-export async function acceptTradeOffer(db: Pool, offerId: number, taker: string) {
+export async function acceptTradeOffer(db: Pool, offerId: string | number, taker: string) {
   const result = await db.query(
     `UPDATE trade_offers
      SET status = 'accepted', taker = $2, updated_at = NOW()
@@ -332,12 +332,15 @@ export async function acceptTradeOffer(db: Pool, offerId: number, taker: string)
 }
 
 export async function saveTradeOffer(db: Pool, offerId: string, offer: any, ledgerSequence: number) {
+  const payload = typeof offer === 'string'
+    ? offer
+    : JSON.stringify(offer, (_, value) => (typeof value === 'bigint' ? value.toString() : value));
   const result = await db.query(
     `INSERT INTO trade_offers (offer_id, offer, ledger_sequence, status)
      VALUES ($1, $2, $3, 'open')
      ON CONFLICT (offer_id) DO UPDATE SET offer = $2, ledger_sequence = $3, updated_at = NOW()
      RETURNING *`,
-    [offerId, typeof offer === 'string' ? offer : JSON.stringify(offer), ledgerSequence]
+    [offerId, payload, ledgerSequence]
   );
   return result.rows[0];
 }

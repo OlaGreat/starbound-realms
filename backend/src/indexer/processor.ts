@@ -81,19 +81,17 @@ export async function processEvent(
       await processTradeOffered(db, event);
       break;
     case 'trade_accepted':
-      await processTradeOfferClosed(db, event, 'accepted');
+      await processTradeAccepted(db, event);
       break;
     case 'trade_cancelled':
-      await processTradeOfferClosed(db, event, 'cancelled');
+      await updateTradeOfferStatus(db, getTradeOfferId(event), 'cancelled');
+      break;
     case 'pirate_raid':
     case 'resource_surge':
       await processGalaxyEvent(db, event);
       break;
     case 'trade_created':
       await processTradeCreated(db, event);
-      break;
-    case 'trade_accepted':
-      await processTradeAccepted(db, event);
       break;
     case 'upgraded':
       await processSystemUpgraded(db, event);
@@ -108,25 +106,20 @@ export async function processEvent(
 }
 
 function getTradeOfferId(event: ContractEvent): string {
-  const value = event.value as { offer_id?: unknown } | null;
-  const id = value && typeof value === 'object' ? value.offer_id : undefined;
-  const candidate = id ?? (value !== null && typeof value !== 'object' ? value : undefined) ?? event.topic[1];
-  if (typeof candidate !== 'string' && typeof candidate !== 'number' && typeof candidate !== 'bigint') {
-    throw new Error(`Invalid ${event.topic[0]} event: missing offer ID`);
+  const value = event.value;
+  const candidate = Array.isArray(value) ? value[0] : value?.offer_id ?? value ?? event.topic[1];
+  if (
+    (typeof candidate === 'number' && !Number.isSafeInteger(candidate)) ||
+    !['string', 'number', 'bigint'].includes(typeof candidate) ||
+    !/^\d+$/.test(String(candidate))
+  ) {
+    throw new Error('Invalid ' + event.topic[0] + ' event: invalid offer ID');
   }
   return String(candidate);
 }
 
 async function processTradeOffered(db: Pool, event: ContractEvent): Promise<void> {
   await saveTradeOffer(db, getTradeOfferId(event), event.value, event.ledgerSequence);
-}
-
-async function processTradeOfferClosed(
-  db: Pool,
-  event: ContractEvent,
-  status: 'accepted' | 'cancelled'
-): Promise<void> {
-  await updateTradeOfferStatus(db, getTradeOfferId(event), status);
 }
 
 /**
@@ -324,12 +317,10 @@ async function processTradeCreated(db: Pool, event: ContractEvent): Promise<void
   );
 }
 
-/**
- * Handles trade_accepted — topic: ["trade_accepted", taker], value: offer_id
- */
 async function processTradeAccepted(db: Pool, event: ContractEvent): Promise<void> {
   const taker = event.topic[1];
-  const offerId = Number(Array.isArray(event.value) ? event.value[0] : event.value);
-
-  await acceptTradeOffer(db, offerId, taker);
+  if (!taker) {
+    throw new Error('Invalid trade_accepted event: missing taker');
+  }
+  await acceptTradeOffer(db, getTradeOfferId(event), taker);
 }

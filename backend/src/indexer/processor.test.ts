@@ -13,6 +13,9 @@ vi.mock('../db/queries', () => ({
   removeAllianceMember: vi.fn(),
   createNotification: vi.fn(),
   setStarSystemUpgradeLevel: vi.fn(),
+  updateTradeOfferStatus: vi.fn(),
+  saveGalaxyEvent: vi.fn(),
+  acceptTradeOffer: vi.fn(),
 }));
 
 import {
@@ -28,6 +31,9 @@ import {
   removeAllianceMember,
   createNotification,
   setStarSystemUpgradeLevel,
+  updateTradeOfferStatus,
+  saveGalaxyEvent,
+  acceptTradeOffer,
 } from '../db/queries';
 import { processEvent, ContractEvent } from './processor';
 
@@ -45,6 +51,9 @@ beforeEach(() => {
   vi.mocked(addAllianceMember).mockClear();
   vi.mocked(removeAllianceMember).mockClear();
   vi.mocked(createNotification).mockClear();
+  vi.mocked(updateTradeOfferStatus).mockClear();
+  vi.mocked(saveGalaxyEvent).mockClear();
+  vi.mocked(acceptTradeOffer).mockClear();
 });
 
 describe('processEvent — upgraded (#296)', () => {
@@ -571,5 +580,68 @@ describe('processEvent — system_abandoned', () => {
 
     expect(decrementPlayerSystemsOwned).toHaveBeenCalledWith(db, 'GPLAYER');
     expect(incrementPlayerSystemsOwned).not.toHaveBeenCalled();
+  });
+});
+
+describe('processEvent — trade_accepted', () => {
+  it('accepts the offer for the taker using the offer id from the payload', async () => {
+    const event: ContractEvent = {
+      contractId: 'C_RESOURCES',
+      topic: ['trade_accepted', 'GTAKER'],
+      value: [9007199254740993n, 'GMAKER'],
+      ledgerSequence: 1300,
+    };
+
+    await processEvent(db, event);
+
+    expect(acceptTradeOffer).toHaveBeenCalledWith(db, '9007199254740993', 'GTAKER');
+    expect(updateTradeOfferStatus).not.toHaveBeenCalled();
+    expect(saveGalaxyEvent).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing offer id before writing or broadcasting', async () => {
+    const broadcast = vi.fn();
+    const event: ContractEvent = {
+      contractId: 'C_RESOURCES',
+      topic: ['trade_accepted', 'GTAKER'],
+      value: [],
+      ledgerSequence: 1301,
+    };
+
+    await expect(processEvent(db, event, broadcast)).rejects.toThrow(/offer ID/);
+    expect(acceptTradeOffer).not.toHaveBeenCalled();
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+});
+
+describe('processEvent — trade_cancelled', () => {
+  it('cancels the offer without also recording a galaxy event', async () => {
+    const event: ContractEvent = {
+      contractId: 'C_RESOURCES',
+      topic: ['trade_cancelled', 'GMAKER'],
+      value: 7n,
+      ledgerSequence: 1400,
+    };
+
+    await processEvent(db, event);
+
+    expect(updateTradeOfferStatus).toHaveBeenCalledTimes(1);
+    expect(updateTradeOfferStatus).toHaveBeenCalledWith(db, '7', 'cancelled');
+    expect(saveGalaxyEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('processEvent — pirate_raid', () => {
+  it('records the galaxy event with the system id from the topic', async () => {
+    const event: ContractEvent = {
+      contractId: 'C_GALAXY',
+      topic: ['pirate_raid', '9'],
+      value: { magnitude: 3, player: 'GPIRATE' },
+      ledgerSequence: 1500,
+    };
+
+    await processEvent(db, event);
+
+    expect(saveGalaxyEvent).toHaveBeenCalledWith(db, 'pirate_raid', 9, 3, 1500, 'GPIRATE');
   });
 });

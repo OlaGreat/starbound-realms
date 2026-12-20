@@ -19,6 +19,7 @@ import {
   removeAllianceMember,
   fetchAllianceByPlayer,
   pruneStaleTradeOffers,
+  saveTradeOffer,
 } from './queries';
 
 function fakeDb(rows: any[] = []) {
@@ -386,6 +387,20 @@ describe('fetchAllianceByPlayer', () => {
       ],
     });
     expect(db.query).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('saveTradeOffer', () => {
+  it('preserves on-chain integers when storing a decoded offer as JSON', async () => {
+    const db = fakeDb();
+    const offer = { offer_id: 9007199254740993n, offer_amount: 42n, maker: 'GMAKER' };
+
+    await saveTradeOffer(db, offer.offer_id.toString(), offer, 1299);
+
+    const [id, payload, ledger] = db.query.mock.calls[0][1];
+    expect(id).toBe('9007199254740993');
+    expect(JSON.parse(payload)).toEqual({ offer_id: id, offer_amount: '42', maker: 'GMAKER' });
+    expect(ledger).toBe(1299);
   });
 });
 
