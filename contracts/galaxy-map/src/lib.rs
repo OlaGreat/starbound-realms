@@ -576,13 +576,14 @@ impl GalaxyMapContract {
             .get(&DataKey::Alliance(alliance_id))
             .expect("alliance not found");
 
-        // Idempotency first: an existing member re-joining a full alliance is a
-        // no-op, not a capacity violation.
         if alliance.members.iter().any(|member| member == player) {
             return;
         }
 
-        require!(alliance.members.len() < MAX_ALLIANCE_MEMBERS as usize, "alliance is full");
+        assert!(
+            alliance.members.len() < MAX_ALLIANCE_MEMBERS,
+            "alliance is full"
+        );
 
         alliance.members.push_back(player.clone());
         env.storage()
@@ -1489,6 +1490,27 @@ mod tests {
         let count = alliance.members.iter().filter(|m| *m == player).count();
         assert_eq!(count, 1);
         assert_eq!(client.get_player_alliance(&player), Some(0));
+    }
+
+    #[test]
+    fn full_alliance_accepts_rejoining_members_but_rejects_new_players() {
+        let env = Env::default();
+        let (client, _) = setup_galaxy(&env);
+        let leader = Address::generate(&env);
+        let id = client.create_alliance(&leader, &String::from_str(&env, "The Guardians"));
+        for _ in 1..MAX_ALLIANCE_MEMBERS {
+            client.join_alliance(&Address::generate(&env), &id);
+        }
+
+        let full = client.get_alliance(&id);
+        assert_eq!(full.members.len(), MAX_ALLIANCE_MEMBERS);
+        client.join_alliance(&leader, &id);
+        assert_eq!(client.get_alliance(&id), full);
+
+        let newcomer = Address::generate(&env);
+        assert!(client.try_join_alliance(&newcomer, &id).is_err());
+        assert_eq!(client.get_player_alliance(&newcomer), None);
+        assert_eq!(client.get_alliance(&id), full);
     }
 
     #[test]
