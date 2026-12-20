@@ -52,12 +52,42 @@ describe('errorHandler', () => {
     expect(log).toHaveBeenCalledWith('error', 'Not here', { statusCode: 404, requestId: undefined });
   });
 
+  it.each([
+    [500, 500],
+    [503, 503],
+    [200, 500],
+    [400.5, 500],
+    [600, 500],
+  ])('masks internal details in production for status %s', async (statusCode, expected) => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const err = Object.assign(new Error('connection refused'), { statusCode });
+
+    const res = await request(buildApp(err)).get('/boom');
+
+    expect(res.status).toBe(expected);
+    expect(res.body).toEqual({ error: 'Internal server error' });
+    expect(log).toHaveBeenCalledWith('error', 'connection refused', {
+      statusCode: expected,
+      requestId: undefined,
+    });
+  });
+
+  it('keeps deliberate client error messages in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const err: AppError = Object.assign(new Error('Invalid battle ID'), { statusCode: 400 });
+
+    const res = await request(buildApp(err)).get('/boom');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'Invalid battle ID' });
+  });
+
   it('omits the stack trace outside development', async () => {
     vi.stubEnv('NODE_ENV', 'production');
 
     const res = await request(buildApp(new Error('hidden'))).get('/boom');
 
-    expect(res.body).not.toHaveProperty('stack');
+    expect(res.body).toEqual({ error: 'Internal server error' });
   });
 
   it('includes the stack trace in development', async () => {
