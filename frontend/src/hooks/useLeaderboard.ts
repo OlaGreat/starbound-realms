@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export interface LeaderboardEntry {
   address: string;
@@ -28,8 +28,8 @@ interface RawAllianceLeaderboard {
   alliance_id: number;
   name: string;
   leader: string;
-  total_systems_owned: number;
-  member_count: number;
+  total_systems_owned: number | string;
+  member_count: number | string;
 }
 
 /** Maps the backend's snake_case row to the frontend's camelCase shape. */
@@ -48,61 +48,66 @@ function toAllianceLeaderboardEntry(raw: RawAllianceLeaderboard): AllianceLeader
     allianceId: raw.alliance_id,
     name: raw.name,
     leader: raw.leader,
-    totalSystemsOwned: raw.total_systems_owned,
-    memberCount: raw.member_count,
+    totalSystemsOwned: Number(raw.total_systems_owned),
+    memberCount: Number(raw.member_count),
   };
 }
 
-/** The shape returned by the hook. */
 export interface UseLeaderboardResult {
   players: LeaderboardEntry[];
+  alliancePlayers: AllianceLeaderboardEntry[];
   isLoading: boolean;
   error: string | null;
+  allianceError: string | null;
 }
 
-/**
- * Fetches the top-players leaderboard from the backend's `GET /leaderboard`.
- *
- * That route sits behind a strict rate limiter (10 req/min), so this hook
- * fetches exactly once per mount — no polling, no auto-retry. A refetch only
- * happens if the component remounts.
- */
-export function useLeaderboard(backendUrl: string): UseLeaderboardResult {
-  const [players, setPlayers] = useState<LeaderboardEntry[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const isMounted = useRef(true);
+const initial: UseLeaderboardResult = {
+  players: [],
+  alliancePlayers: [],
+  isLoading: true,
+  error: null,
+  allianceError: null,
+};
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(`${backendUrl}/leaderboard`);
-      if (!response.ok) {
-        throw new Error(`failed to fetch leaderboard: ${response.status}`);
-      }
-      const { players: raw } = (await response.json()) as { players: RawPlayer[] };
-      if (isMounted.current) {
-        setPlayers(raw.map(toLeaderboardEntry));
-      }
-    } catch (err) {
-      if (isMounted.current) {
-        setError(err instanceof Error ? err.message : String(err));
-      }
-    } finally {
-      if (isMounted.current) {
-        setIsLoading(false);
-      }
-    }
-  }, [backendUrl]);
+function errorMessage(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason);
+}
+
+export function useLeaderboard(backendUrl: string, retryKey = 0): UseLeaderboardResult {
+  const [result, setResult] = useState(initial);
 
   useEffect(() => {
-    isMounted.current = true;
-    load();
-    return () => {
-      isMounted.current = false;
-    };
-  }, [load]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    setResult(initial);
 
-  return { players, isLoading, error };
+    async function loadPlayers() {
+      const response = await fetch(backendUrl + '/leaderboard', { signal });
+      if (!response.ok) throw new Error('failed to fetch leaderboard: ' + response.status);
+      const data: { players: RawPlayer[] } = await response.json();
+      return data.players.map(toLeaderboardEntry);
+    }
+
+    async function loadAlliances() {
+      const response = await fetch(backendUrl + '/leaderboard/alliances', { signal });
+      if (!response.ok) throw new Error('failed to fetch alliance leaderboard: ' + response.status);
+      const data: { alliances: RawAllianceLeaderboard[] } = await response.json();
+      return data.alliances.map(toAllianceLeaderboardEntry);
+    }
+
+    void Promise.allSettled([loadPlayers(), loadAlliances()]).then(([players, alliances]) => {
+      if (signal.aborted) return;
+      setResult({
+        players: players.status === 'fulfilled' ? players.value : [],
+        alliancePlayers: alliances.status === 'fulfilled' ? alliances.value : [],
+        isLoading: false,
+        error: players.status === 'rejected' ? errorMessage(players.reason) : null,
+        allianceError: alliances.status === 'rejected' ? errorMessage(alliances.reason) : null,
+      });
+    });
+
+    return () => controller.abort();
+  }, [backendUrl, retryKey]);
+
+  return result;
 }

@@ -469,32 +469,15 @@ function AppContent() {
 
 // ── Leaderboard ───────────────────────────────────────────────────────────────
 
-/**
- * Fetches the leaderboard and renders it. Kept as a separate component so the
- * rate-limited `GET /leaderboard` call only fires while the section is open.
- */
 function LeaderboardSection() {
-  const [retryKey, setRetryKey] = useState(0);
-  return <LeaderboardSectionContent key={retryKey} onRetry={() => setRetryKey((key) => key + 1)} />;
-}
-
-function LeaderboardSectionContent({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
-  const { players, isLoading, error } = useLeaderboard(BACKEND_URL);
+  const [retryKey, setRetryKey] = useState(0);
+  const leaderboard = useLeaderboard(BACKEND_URL, retryKey);
 
   return (
-    <section style={styles.leaderboardSection}>
-      <h2 style={styles.leaderboardTitle}>{t('sections.leaderboard')}</h2>
-      {error ? (
-        <div>
-          <p style={styles.sectionError}>{error}</p>
-          <button type="button" style={styles.retryButton} onClick={onRetry}>
-            Retry
-          </button>
-        </div>
-      ) : (
-        <Leaderboard players={players} isLoading={isLoading} error={error} />
-      )}
+    <section style={styles.leaderboardSection} aria-labelledby="leaderboard-title">
+      <h2 id="leaderboard-title" style={styles.leaderboardTitle}>{t('sections.leaderboard')}</h2>
+      <Leaderboard {...leaderboard} onRetry={() => setRetryKey((key) => key + 1)} />
     </section>
   );
 }

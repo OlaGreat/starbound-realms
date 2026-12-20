@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { LeaderboardEntry } from '../hooks/useLeaderboard';
-import { AllianceLeaderboardEntry } from '../hooks/useLeaderboard';
+import type { AllianceLeaderboardEntry, LeaderboardEntry } from '../hooks/useLeaderboard';
 import { truncateAddress } from '../lib/format';
 import { LoadingIndicator } from './LoadingIndicator';
 
@@ -21,13 +20,14 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '0.85rem',
     cursor: 'pointer',
     borderRadius: '0',
-    '&.active': {
-      color: 'var(--accent)',
-      borderBottom: '2px solid var(--accent)',
-    },
   },
-  content: {
-    padding: '1rem',
+  activeTab: {
+    color: 'var(--accent)',
+    borderBottom: '2px solid var(--accent)',
+  },
+  list: {
+    listStyle: 'none',
+    padding: 0,
   },
   header: {
     display: 'grid',
@@ -70,18 +70,24 @@ interface LeaderboardProps {
   alliancePlayers: AllianceLeaderboardEntry[];
   isLoading: boolean;
   error: string | null;
+  allianceError?: string | null;
+  onRetry?: () => void;
 }
 
-/** Renders the top-players leaderboard: rank, address, systems owned, and W/L record. */
-export function Leaderboard({ players, alliancePlayers, isLoading, error }: LeaderboardProps) {
+export function Leaderboard({
+  players,
+  alliancePlayers,
+  isLoading,
+  error,
+  allianceError,
+  onRetry,
+}: LeaderboardProps) {
   const [tab, setTab] = useState<'players' | 'alliances'>('players');
 
   if (isLoading) {
     return <LoadingIndicator label="Loading leaderboard…" />;
   }
-  if (error) {
-    return <p style={styles.textMuted}>{error}</p>;
-  }
+  const tabError = tab === 'players' ? error : allianceError;
 
   const renderPlayersTab = () => {
     if (players.length === 0) {
@@ -130,8 +136,8 @@ export function Leaderboard({ players, alliancePlayers, isLoading, error }: Lead
           {alliancePlayers.map((alliance, index) => (
             <li key={alliance.allianceId} style={styles.item}>
               <span style={styles.rank}>#{index + 1}</span>
-              <span>{truncateAddress(alliance.leader)}</span>
               <span>{alliance.name}</span>
+              <span>{truncateAddress(alliance.leader)}</span>
               <span>{alliance.totalSystemsOwned} systems</span>
               <span>{alliance.memberCount} members</span>
             </li>
@@ -144,15 +150,25 @@ export function Leaderboard({ players, alliancePlayers, isLoading, error }: Lead
   return (
     <>
       <div style={styles.tabButtons}>
-        <button onClick={() => setTab('players')} style={styles.tabButton}>
-          Players
-        </button>
-        <button onClick={() => setTab('alliances')} style={styles.tabButton}>
-          Alliances
-        </button>
+        {(['players', 'alliances'] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={tab === name}
+            onClick={() => setTab(name)}
+            style={{ ...styles.tabButton, ...(tab === name && styles.activeTab) }}
+          >
+            {name === 'players' ? 'Players' : 'Alliances'}
+          </button>
+        ))}
       </div>
 
-      {tab === 'players' ? renderPlayersTab() : renderAlliancesTab()}
+      {tabError ? (
+        <div role="alert">
+          <p style={styles.textMuted}>{tabError}</p>
+          {onRetry && <button type="button" onClick={onRetry}>Retry</button>}
+        </div>
+      ) : tab === 'players' ? renderPlayersTab() : renderAlliancesTab()}
     </>
   );
 }
