@@ -52,15 +52,24 @@ describe('errorHandler', () => {
     expect(log).toHaveBeenCalledWith('error', 'Not here', { statusCode: 404, requestId: undefined });
   });
 
-  it('masks internal error details in production', async () => {
+  it.each([
+    [500, 500],
+    [503, 503],
+    [200, 500],
+    [400.5, 500],
+    [600, 500],
+  ])('masks internal details in production for status %s', async (statusCode, expected) => {
     vi.stubEnv('NODE_ENV', 'production');
+    const err = Object.assign(new Error('connection refused'), { statusCode });
 
-    const res = await request(
-      buildApp(new Error('password authentication failed for user "postgres"'))
-    ).get('/boom');
+    const res = await request(buildApp(err)).get('/boom');
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(expected);
     expect(res.body).toEqual({ error: 'Internal server error' });
+    expect(log).toHaveBeenCalledWith('error', 'connection refused', {
+      statusCode: expected,
+      requestId: undefined,
+    });
   });
 
   it('keeps deliberate client error messages in production', async () => {
@@ -73,23 +82,12 @@ describe('errorHandler', () => {
     expect(res.body).toEqual({ error: 'Invalid battle ID' });
   });
 
-  it('logs the original message even when the response is masked', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-
-    await request(buildApp(new Error('connection refused'))).get('/boom');
-
-    expect(log).toHaveBeenCalledWith('error', 'connection refused', {
-      statusCode: 500,
-      requestId: undefined,
-    });
-  });
-
   it('omits the stack trace outside development', async () => {
     vi.stubEnv('NODE_ENV', 'production');
 
     const res = await request(buildApp(new Error('hidden'))).get('/boom');
 
-    expect(res.body).not.toHaveProperty('stack');
+    expect(res.body).toEqual({ error: 'Internal server error' });
   });
 
   it('includes the stack trace in development', async () => {
