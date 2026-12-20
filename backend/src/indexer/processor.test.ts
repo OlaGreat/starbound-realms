@@ -583,29 +583,39 @@ describe('processEvent — system_abandoned', () => {
   });
 });
 
-// ── Trade and galaxy event dispatch ──────────────────────────────────────────
-
 describe('processEvent — trade_accepted', () => {
   it('accepts the offer for the taker using the offer id from the payload', async () => {
-    // topic: ["trade_accepted", taker], value: (offer_id, maker)
     const event: ContractEvent = {
       contractId: 'C_RESOURCES',
       topic: ['trade_accepted', 'GTAKER'],
-      value: [12n, 'GMAKER'],
+      value: [9007199254740993n, 'GMAKER'],
       ledgerSequence: 1300,
     };
 
     await processEvent(db, event);
 
-    expect(acceptTradeOffer).toHaveBeenCalledWith(db, 12, 'GTAKER');
+    expect(acceptTradeOffer).toHaveBeenCalledWith(db, '9007199254740993', 'GTAKER');
     expect(updateTradeOfferStatus).not.toHaveBeenCalled();
     expect(saveGalaxyEvent).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing offer id before writing or broadcasting', async () => {
+    const broadcast = vi.fn();
+    const event: ContractEvent = {
+      contractId: 'C_RESOURCES',
+      topic: ['trade_accepted', 'GTAKER'],
+      value: [],
+      ledgerSequence: 1301,
+    };
+
+    await expect(processEvent(db, event, broadcast)).rejects.toThrow(/offer ID/);
+    expect(acceptTradeOffer).not.toHaveBeenCalled();
+    expect(broadcast).not.toHaveBeenCalled();
   });
 });
 
 describe('processEvent — trade_cancelled', () => {
   it('cancels the offer without also recording a galaxy event', async () => {
-    // topic: ["trade_cancelled", maker], value: offer_id
     const event: ContractEvent = {
       contractId: 'C_RESOURCES',
       topic: ['trade_cancelled', 'GMAKER'],
