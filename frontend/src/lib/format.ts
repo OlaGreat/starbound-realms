@@ -1,3 +1,29 @@
+import i18n from '../i18n';
+
+function activeLocale(locale?: string): string {
+  return locale || i18n.resolvedLanguage || i18n.language || 'en';
+}
+
+/** Formats a number using the active i18n locale (falling back to 'en'). */
+export function formatNumber(
+  value: number,
+  options?: Intl.NumberFormatOptions,
+  locale?: string,
+): string {
+  return new Intl.NumberFormat(activeLocale(locale), options).format(value);
+}
+
+/** Formats a date or timestamp using the active i18n locale (falling back to 'en'). */
+export function formatDate(
+  timestamp: string | Date | number,
+  options?: Intl.DateTimeFormatOptions,
+  locale?: string,
+): string {
+  const date = timestamp instanceof Date ? timestamp : new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return 'unknown';
+  return new Intl.DateTimeFormat(activeLocale(locale), options).format(date);
+}
+
 /** Shortens a Stellar address to its first 6 and last 4 characters. */
 export function truncateAddress(address: string): string {
   if (address.length <= 10) {
