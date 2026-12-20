@@ -62,6 +62,12 @@ Soroban contract emits event
   → Writes structured record to PostgreSQL
 ```
 
+### Realtime Updates (WebSocket Push vs Polling)
+
+WebSocket event pushes supplement REST polling, not replace it. See
+[`realtime-updates.md`](realtime-updates.md) for the push protocol, the current
+wiring status, and how clients fall back to polling when a push is missed.
+
 ---
 
 ## Smart Contracts

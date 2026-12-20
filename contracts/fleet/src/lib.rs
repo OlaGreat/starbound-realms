@@ -742,6 +742,11 @@ mod tests {
             env.storage().instance().set(&(account, resource), &amount);
         }
 
+        pub fn get_balance(env: Env, account: Address, resource: ResourceType) -> i128 {
+            let balance: Option<i128> = env.storage().instance().get(&(account, resource));
+            balance.unwrap_or(0)
+        }
+
         pub fn burn(env: Env, from: Address, resource: ResourceType, amount: i128) {
             from.require_auth();
             let balance: Option<i128> = env
@@ -1872,6 +1877,41 @@ mod tests {
             burns.last(),
             Some((player, ResourceType::Energy, 4i128))
         );
+    }
+
+    #[test]
+    fn deduct_upkeep_at_exact_balance_leaves_zero_energy() {
+        let env = Env::default();
+        let fx = setup_fleet(&env);
+        let player = Address::generate(&env);
+
+        fx.client.build_unit(&player, &UnitType::Scout, &2);
+        fx.client.build_unit(&player, &UnitType::Fighter, &1);
+
+        // Upkeep needed is 4 Energy. Give the player exactly enough.
+        fx.resources.set_balance(&player, &ResourceType::Energy, &4);
+        fx.client.deduct_upkeep(&player);
+
+        assert_eq!(fx.resources.get_balance(&player, &ResourceType::Energy), 0i128);
+        assert_eq!(
+            fx.resources.burns().last(),
+            Some((player, ResourceType::Energy, 4i128))
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "insufficient balance")]
+    fn deduct_upkeep_panics_when_balance_is_one_short_of_upkeep_cost() {
+        let env = Env::default();
+        let fx = setup_fleet(&env);
+        let player = Address::generate(&env);
+
+        fx.client.build_unit(&player, &UnitType::Scout, &2);
+        fx.client.build_unit(&player, &UnitType::Fighter, &1);
+
+        // Upkeep needed is 4 Energy. One unit less must abort before deducting.
+        fx.resources.set_balance(&player, &ResourceType::Energy, &3);
+        fx.client.deduct_upkeep(&player);
     }
 
     #[test]

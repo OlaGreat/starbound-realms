@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Starbound Realms API
   version: 0.1.0
-  description: Read API for galaxy state, player profiles, battles, fleets, and leaderboard data.
+  description: API for galaxy state, players, battles, fleets, leaderboards, trades, and events.
 servers:
   - url: http://localhost:3000
 paths:
@@ -34,10 +34,10 @@ paths:
         '200': { description: Process is running }
   /health/readiness:
     get:
-      summary: Check that the database is reachable
+      summary: Check that the database and Soroban RPC are reachable
       responses:
         '200': { description: API is ready to serve requests }
-        '503': { description: Database is unreachable }
+        '503': { description: Database or RPC is unreachable (RPC reports not_configured) }
   /metrics:
     get:
       summary: Prometheus metrics
@@ -87,27 +87,36 @@ paths:
       parameters: [{ name: address, in: path, required: true, schema: { type: string } }]
       responses:
         '200': { description: Player profile }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { description: Player not found }
   /player/{address}/battles:
     get:
       summary: List a player's battle history
       parameters: [{ name: address, in: path, required: true, schema: { type: string } }]
-      responses: { '200': { description: Battles involving the player } }
+      responses:
+        '200': { description: Battles involving the player }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /player/{address}/alliance:
     get:
       summary: Get a player's alliance
       parameters: [{ name: address, in: path, required: true, schema: { type: string } }]
       responses:
         '200': { description: Alliance membership }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { description: Player is not in an alliance }
   /player/{address}/notifications:
     get:
       summary: List a player's notifications
       parameters: [{ name: address, in: path, required: true, schema: { type: string } }]
-      responses: { '200': { description: Notifications for the player } }
+      responses:
+        '200': { description: Notifications for the player }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /battles:
     get:
       summary: List recent battles
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
       responses: { '200': { description: Recent battles } }
   /battles/{battleId}:
     get:
@@ -141,9 +150,25 @@ paths:
   /trades:
     get:
       summary: List open trade offers
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
       responses: { '200': { description: Open trade offers } }
     post:
       summary: Create a trade offer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [maker, offer_resource, offer_amount, want_resource, want_amount]
+              properties:
+                maker: { type: string, description: Stellar address of the offer creator }
+                offer_resource: { type: string, enum: [Iron, Energy, Plasma] }
+                offer_amount: { oneOf: [{ type: integer }, { type: string }] }
+                want_resource: { type: string, enum: [Iron, Energy, Plasma] }
+                want_amount: { oneOf: [{ type: integer }, { type: string }] }
       responses:
         '201': { description: Trade offer created }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -151,14 +176,26 @@ paths:
     post:
       summary: Accept a trade offer
       parameters: [{ name: offerId, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taker]
+              properties:
+                taker: { type: string, description: Stellar address of the accepting player }
       responses:
         '200': { description: Trade offer accepted }
-        '400': { description: Caller is the offer's creator }
-        '404': { description: Trade offer not found }
+        '400': { description: Invalid request or caller is the offer's creator }
+        '404': { description: Offer not found }
         '409': { description: Offer is no longer open }
   /events:
     get:
       summary: List game events
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
       responses: { '200': { description: Game events } }
 components:
   responses:
