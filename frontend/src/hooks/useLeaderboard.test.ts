@@ -20,14 +20,13 @@ function rawPlayer(overrides: Partial<Record<string, unknown>> = {}) {
   };
 }
 
-// Shape exactly as the backend's alliance leaderboard query returns it.
 function rawAlliance(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     alliance_id: 1,
     name: 'Nova Pact',
     leader: 'GLEADER',
-    total_systems_owned: 12,
-    member_count: 4,
+    total_systems_owned: '12',
+    member_count: '4',
     ...overrides,
   };
 }
@@ -47,8 +46,10 @@ describe('useLeaderboard', () => {
     const { result } = renderHook(() => useLeaderboard('http://backend.example'));
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(fetch).toHaveBeenCalledWith('http://backend.example/leaderboard');
-    expect(fetch).toHaveBeenCalledWith('http://backend.example/leaderboard/alliances');
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+      'http://backend.example/leaderboard',
+      'http://backend.example/leaderboard/alliances',
+    ]);
     expect(result.current.players).toEqual([
       {
         address: 'GTOPPLAYER',
@@ -66,6 +67,31 @@ describe('useLeaderboard', () => {
         memberCount: 4,
       },
     ]);
+  });
+
+  it('keeps the players available when the alliance route fails', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ players: [rawPlayer()] }) } as Response)
+      .mockResolvedValueOnce({ ok: false, status: 503 } as Response);
+
+    const { result } = renderHook(() => useLeaderboard('http://backend.example'));
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.error).toBeNull();
+    expect(result.current.players[0].address).toBe('GTOPPLAYER');
+    expect(result.current.allianceError).toMatch(/503/);
+  });
+
+  it('cancels both requests when the section closes', () => {
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    const { unmount } = renderHook(() => useLeaderboard('http://backend.example'));
+
+    unmount();
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [, options] of vi.mocked(fetch).mock.calls) {
+      expect(options?.signal?.aborted).toBe(true);
+    }
   });
 
   it('keeps the players in the backend order (systems owned, descending)', async () => {

@@ -91,11 +91,27 @@ describe('Leaderboard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Alliances' }));
 
-    expect(screen.getByText('#1')).toBeInTheDocument();
-    expect(screen.getByText('Nova Pact')).toBeInTheDocument();
-    expect(screen.getByText('GLEADER')).toBeInTheDocument();
-    expect(screen.getByText('12 systems')).toBeInTheDocument();
-    expect(screen.getByText('4 members')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Alliances', pressed: true })).toBeVisible();
+    const row = screen.getByRole('listitem');
+    expect(Array.from(row.children, (cell) => cell.textContent)).toEqual([
+      '#1', 'Nova Pact', 'GLEADER', '12 systems', '4 members',
+    ]);
+  });
+
+  it('keeps a failed alliance request local to its tab', () => {
+    render(
+      <Leaderboard
+        players={[entry()]}
+        alliancePlayers={[]}
+        isLoading={false}
+        error={null}
+        allianceError="Alliance service unavailable"
+      />
+    );
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Alliances' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Alliance service unavailable');
   });
 
   it('shows the alliances empty state when the tab is opened with no alliances', () => {

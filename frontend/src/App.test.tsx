@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 
 // ── useStellar mock ───────────────────────────────────────────────────────────
 
@@ -39,7 +39,10 @@ vi.mock('./hooks/useLeaderboard', () => ({
     players: [
       { address: 'GTOPPLAYER', systemsOwned: 9, battlesWon: 4, battlesLost: 0 },
     ],
-    alliancePlayers: [],
+    alliancePlayers: [
+      { allianceId: 7, name: 'Nova Pact', leader: 'GLEADER', totalSystemsOwned: 12, memberCount: 4 },
+    ],
+    allianceError: null,
     isLoading: false,
     error: null,
   })),
@@ -168,6 +171,9 @@ describe('App — leaderboard tab', () => {
     expect(screen.getByText('GTOPPLAYER')).toBeInTheDocument();
     expect(screen.getByText('9 systems')).toBeInTheDocument();
     expect(screen.getByText('#1')).toBeInTheDocument();
+
+    fireEvent.click(within(leaderboard).getByRole('button', { name: 'Alliances' }));
+    expect(screen.getByText('Nova Pact')).toBeInTheDocument();
   });
 
   it('toggles the leaderboard closed when clicked again', () => {
