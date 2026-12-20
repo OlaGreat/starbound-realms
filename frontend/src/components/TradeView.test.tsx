@@ -193,4 +193,29 @@ describe('TradeView — create an offer', () => {
 
     expect(await screen.findByText('server error')).toBeInTheDocument();
   });
+
+  it('prevents accepting your own offer and never calls acceptOffer', async () => {
+    const acceptOffer = vi.fn().mockResolvedValue(undefined);
+    mockTradeClient({
+      listOffers: vi.fn().mockResolvedValue(OPEN_OFFERS),
+      acceptOffer,
+    });
+
+    renderTradeView();
+
+    const ownBtn = await screen.findByRole('button', { name: 'Your own offer' });
+    expect(ownBtn).toBeDisabled();
+    expect(ownBtn).toHaveTextContent('Your offer');
+
+    fireEvent.click(ownBtn);
+    expect(acceptOffer).not.toHaveBeenCalled();
+
+    const otherBtn = screen.getByRole('button', { name: 'Accept offer #1' });
+    expect(otherBtn).not.toBeDisabled();
+    fireEvent.click(otherBtn);
+    await waitFor(() => {
+      expect(acceptOffer).toHaveBeenCalledTimes(1);
+      expect(acceptOffer).toHaveBeenCalledWith(1, WALLET);
+    });
+  });
 });
