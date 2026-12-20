@@ -74,6 +74,10 @@ function acceptOffer(db: Pool) {
       }
 
       const trade = await acceptTradeOffer(db, offerId, takerAddr);
+      if (!trade) {
+        res.status(409).json({ error: 'Offer is no longer open' });
+        return;
+      }
       res.json({ trade });
     } catch (err) {
       next(err);
