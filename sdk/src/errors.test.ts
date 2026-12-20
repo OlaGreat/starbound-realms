@@ -131,4 +131,20 @@ describe('isTransientNetworkError', () => {
     expect(isTransientNetworkError(null)).toBe(false);
     expect(isTransientNetworkError(42)).toBe(false);
   });
+
+  it('returns true for a raw ETIMEDOUT network timeout error', () => {
+    const timeoutErr = new Error('connect ETIMEDOUT 192.0.2.1:443');
+    expect(isTransientNetworkError(timeoutErr)).toBe(true);
+    const classified = isTransientNetworkError(timeoutErr)
+      ? new NetworkError(timeoutErr.message)
+      : new SimulationError(timeoutErr.message);
+    expect(classified).toBeInstanceOf(NetworkError);
+    expect(classified).not.toBeInstanceOf(SimulationError);
+    expect(classified).not.toBeInstanceOf(TransactionFailedError);
+  });
+
+  it('is case-insensitive for etimedout and recognizes socket hang up', () => {
+    expect(isTransientNetworkError(new Error('request failed: etimedout'))).toBe(true);
+    expect(isTransientNetworkError(new Error('socket hang up'))).toBe(true);
+  });
 });
